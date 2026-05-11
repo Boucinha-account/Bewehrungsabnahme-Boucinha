@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bewehrungsabnahme (Offline + Wetter + Diktat)</title>
+    <style>
+        /* --- CSS STYLES (Design) --- */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; color: #1f2937; margin: 0; padding-bottom: 80px; }
+        .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+        
+        /* Header */
+        header { background: white; border-bottom: 4px solid #1e3a8a; padding: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        h1 { margin: 0; font-size: 1.25rem; text-transform: uppercase; color: #1f2937; }
+        .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-weight: 500; font-size: 0.9rem; transition: background 0.2s; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+        .btn-primary { background-color: #1f2937; color: white; }
+        .btn-primary:hover { background-color: #374151; }
+        .btn-danger { background-color: #fee2e2; color: #991b1b; }
+        .btn-danger:hover { background-color: #fecaca; }
+        .btn-action { background-color: #eff6ff; color: #1d4ed8; }
+        .btn-action:hover { background-color: #dbeafe; }
+        .btn-sm { padding: 4px 8px; font-size: 0.75rem; }
+
+        /* Cards */
+        .card { background: white; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border: 1px solid #e5e7eb; padding: 20px; margin-bottom: 20px; }
+        .card-header { font-weight: bold; font-size: 1.1rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 10px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* Grid Layouts */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .grid-full { grid-column: 1 / -1; }
+        @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        /* Form Inputs */
+        label { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #6b7280; margin-bottom: 4px; }
+        input[type="text"], input[type="date"], select, textarea { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; box-sizing: border-box; font-size: 1rem; }
+        input:focus, textarea:focus { outline: 2px solid #2563eb; border-color: transparent; }
+
+        /* Input with Mic Wrapper */
+        .input-with-mic { display: flex; align-items: flex-start; gap: 5px; }
+        .input-with-mic input, .input-with-mic textarea { flex: 1; }
+        .mic-btn { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 4px; padding: 8px; cursor: pointer; font-size: 1.1rem; transition: 0.2s; display: flex; align-items: center; justify-content: center; min-width: 42px; }
+        .mic-btn:hover { background-color: #e5e7eb; }
+        .mic-btn.recording { background-color: #fee2e2; border-color: #ef4444; animation: pulse 1.5s infinite; }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* Checklist Items */
+        .check-item { background: white; border: 1px solid #e5e7eb; border-left: 4px solid #d1d5db; border-radius: 6px; padding: 15px; margin-bottom: 15px; }
+        .check-item.pass { border-left-color: #10b981; background-color: #ecfdf5; }
+        .check-item.fail { border-left-color: #ef4444; background-color: #fef2f2; }
+        .item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .badge { font-size: 0.65rem; text-transform: uppercase; background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-weight: bold; color: #4b5563; }
+        .item-title { font-weight: bold; margin: 5px 0; }
+        
+        /* Buttons inside items */
+        .status-btns { display: flex; gap: 5px; }
+        .status-btn { padding: 6px 12px; border: 1px solid #d1d5db; background: white; border-radius: 4px; cursor: pointer; font-size: 0.85rem; }
+        .status-btn.active-pass { background: #10b981; color: white; border-color: #10b981; }
+        .status-btn.active-fail { background: #ef4444; color: white; border-color: #ef4444; }
+
+        /* Photos */
+        .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 5px; margin-top: 10px; }
+        .photo-thumb { width: 60px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid #ddd; cursor: pointer; }
+        .photo-wrapper { position: relative; width: 60px; height: 60px; }
+        .photo-del { position: absolute; top: -5px; right: -5px; background: red; color: white; border-radius: 50%; width: 18px; height: 18px; text-align: center; line-height: 16px; font-size: 12px; cursor: pointer; border: none; }
+
+        /* Signature */
+        canvas { border: 2px dashed #d1d5db; background: white; width: 100%; height: 150px; cursor: crosshair; touch-action: none; }
+        
+        /* Print */
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print, header, .btn, .photo-input-label, .mic-btn { display: none !important; }
+            .container { max-width: 100%; padding: 0; margin: 0; }
+            .card, .check-item { border: none; box-shadow: none; padding: 0; margin-bottom: 20px; page-break-inside: avoid; }
+            .check-item { border-bottom: 1px solid #ddd; border-left: none !important; padding-bottom: 10px; }
+            .input-with-mic { display: block; }
+            input, textarea, select { border: none; padding: 0; background: transparent; width: 100%; font-weight: bold; resize: none; }
+            .print-status { display: block !important; font-weight: bold; text-transform: uppercase; border: 1px solid #000; padding: 2px 5px; border-radius: 3px; font-size: 0.8rem; }
+            .status-btns { display: none; }
+            .photo-del { display: none; }
+        }
+        .print-status { display: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="display:flex; align-items:center; gap:10px;">
+        <!-- Placeholder Logo (Click to change) -->
+        <div id="logoContainer" style="height:40px; cursor:pointer;" title="Klicken für Logo Upload" onclick="document.getElementById('logoInput').click()">
+            <img id="logoImg" src="" alt="Logo" style="height:100%; display:none;">
+            <div id="logoPlaceholder" style="height:100%; width:100px; background:#eee; border:1px dashed #999; display:flex; align-items:center; justify-content:center; font-size:10px; color:#666;">Logo Upload</div>
+        </div>
+        <input type="file" id="logoInput" style="display:none" accept="image/*" onchange="uploadLogo(this)">
+        <div style="width:1px; height:20px; background:#ddd;"></div>
+        <h1>Bewehrungsabnahme</h1>
+    </div>
+    <div class="no-print" style="display:flex; gap:10px;">
+        <button onclick="resetApp()" class="btn btn-danger">Neu</button>
+        <button onclick="window.print()" class="btn btn-primary">PDF / Drucken</button>
+    </div>
+</header>
+
+<div class="container">
+    
+    <!-- PROJECT INFO -->
+    <div class="card">
+        <div class="card-header">
+            Projektinformationen
+            <button id="btn_geo" onclick="fetchLocationAndWeather()" class="btn btn-action btn-sm no-print">📍 Auto-Ort & Wetter</button>
+        </div>
+        <div class="grid-2">
+            <div class="grid-full">
+                <label>Projektname / Nr.</label>
+                <div class="input-with-mic">
+                    <input type="text" id="inp_project" placeholder="z.B. 24-105 Neubau..." oninput="saveData()">
+                    <button class="mic-btn no-print" onclick="startDictation('inp_project', this)" title="Diktieren">🎤</button>
+                </div>
+            </div>
+            <div>
+                <label>Baustelle / Ort</label>
+                <div class="input-with-mic">
+                    <input type="text" id="inp_address" placeholder="Musterstraße 1, Berlin" oninput="saveData()">
+                    <button class="mic-btn no-print" onclick="startDictation('inp_address', this)" title="Diktieren">🎤</button>
+                </div>
+            </div>
+            <div>
+                <label>Prüfer</label>
+                <div class="input-with-mic">
+                    <input type="text" id="inp_inspector" placeholder="Ihr Name" oninput="saveData()">
+                    <button class="mic-btn no-print" onclick="startDictation('inp_inspector', this)" title="Diktieren">🎤</button>
+                </div>
+            </div>
+            <div>
+                <label>Datum</label>
+                <input type="date" id="inp_date" oninput="saveData()">
+            </div>
+            <div style="display:flex; gap:10px;">
+                <div style="flex:1;">
+                    <label>Wetter</label>
+                    <select id="inp_weather" onchange="saveData()">
+                        <option>Trocken</option><option>Nass</option><option>Kalt</option><option>Heiß</option>
+                    </select>
+                </div>
+                <div style="width:80px;">
+                    <label>Temp °C</label>
+                    <input type="text" id="inp_temp" placeholder="20" oninput="saveData()">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CHECKLIST -->
+    <div id="checklistContainer">
+        <!-- Items are generated by JS -->
+    </div>
+
+    <!-- SIGNATURE & SUMMARY -->
+    <div class="card">
+        <div class="card-header">Abschluss</div>
+        <div class="grid-2">
+            <div>
+                <label>Ergebnis</label>
+                <div id="summaryResult" style="font-size:1.5rem; font-weight:bold; color:#d1d5db; padding:10px; border:2px solid #eee; text-align:center; margin-top:5px;">
+                    OFFEN
+                </div>
+                <div id="summaryStats" style="font-size:0.8rem; color:#666; margin-top:5px;"></div>
+            </div>
+            <div>
+                <div style="display:flex; justify-content:space-between;">
+                    <label>Unterschrift</label>
+                    <a href="#" onclick="clearSignature(); return false;" class="no-print" style="font-size:0.7rem; color:red;">Löschen</a>
+                </div>
+                <canvas id="sigCanvas"></canvas>
+                <input type="hidden" id="inp_signature">
+            </div>
+        </div>
+    </div>
+
+    <div class="no-print" style="text-align:center; margin-top:30px;">
+        <button onclick="sendMail()" class="btn btn-action">E-Mail Entwurf öffnen</button>
+    </div>
+
+</div>
+
+<script>
+    // --- DATEN & LOGIK (Pure Javascript) ---
+    
+    const CATEGORIES = [
+        { id: 'c1', cat: 'Grundlagen', label: 'Pläne prüfen (Index)' },
+        { id: 'c2', cat: 'Bewehrung', label: 'Durchmesser & Abstände' },
+        { id: 'c3', cat: 'Bewehrung', label: 'Lage & Fixierung' },
+        { id: 'c4', cat: 'Bewehrung', label: 'Betondeckung' },
+        { id: 'c5', cat: 'Bewehrung', label: 'Übergreifungslängen' },
+        { id: 'c6', cat: 'Allgemein', label: 'Sauberkeit / Fugen' },
+        { id: 'c7', cat: 'Einbauteile', label: 'Einbauteile / Leerrohre' },
+        { id: 'c8', cat: 'Schalung', label: 'Schalung (Dichtigkeit)' }
+    ];
+
+    let appData = { items: {} };
+
+    // --- INITIALISIERUNG ---
+    window.onload = function() {
+        document.getElementById('inp_date').valueAsDate = new Date();
+        
+        const container = document.getElementById('checklistContainer');
+        CATEGORIES.forEach(cat => {
+            const html = `
+            <div class="check-item" id="item_${cat.id}">
+                <div class="item-header">
+                    <div><span class="badge">${cat.cat}</span><div class="item-title">${cat.label}</div></div>
+                    <div class="print-status" id="print_status_${cat.id}"></div>
+                    <div class="status-btns">
+                        <button class="status-btn" id="btn_pass_${cat.id}" onclick="setStatus('${cat.id}', 'pass')">OK</button>
+                        <button class="status-btn" id="btn_fail_${cat.id}" onclick="setStatus('${cat.id}', 'fail')">Mangel</button>
+                    </div>
+                </div>
+                <div class="input-with-mic" style="margin-top:10px;">
+                    <textarea id="note_${cat.id}" rows="1" placeholder="Notizen..." oninput="saveItem('${cat.id}')"></textarea>
+                    <button class="mic-btn no-print" onclick="startDictation('note_${cat.id}', this)" title="Diktieren">🎤</button>
+                </div>
+                <div class="photo-grid" id="photos_${cat.id}"></div>
+                <div class="no-print" style="margin-top:5px;">
+                    <label class="btn-action photo-input-label" style="display:inline-block; padding:4px 8px; font-size:0.7rem; cursor:pointer;">
+                        + Foto <input type="file" style="display:none;" accept="image/*" onchange="addPhoto('${cat.id}', this)">
+                    </label>
+                </div>
+            </div>`;
+            container.insertAdjacentHTML('beforeend', html);
+            appData.items[cat.id] = { status: null, note: '', photos: [] };
+        });
+
+        initSignature();
+        loadData(); 
+    };
+
+    // --- DIKTIERFUNKTION (Speech-to-Text) ---
+    function startDictation(targetId, btnElement) {
+        // Prüfen, ob der Browser das unterstützt
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            alert("Ihr Browser unterstützt leider keine Spracherkennung (evtl. verwenden Sie iOS ohne Siri-Freigabe oder einen inkompatiblen Browser).");
+            return;
+        }
+
+        // Spracherkennung initialisieren
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+
+        recognition.lang = 'de-DE'; // Deutsche Sprache
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        // UI ändern, um zu zeigen, dass aufgenommen wird
+        btnElement.innerText = "🔴";
+        btnElement.classList.add("recording");
+
+        // Starten
+        try {
+            recognition.start();
+        } catch(e) {
+            alert("Konnte das Mikrofon nicht starten. Ist die Seite über 'https://' aufgerufen?");
+            btnElement.innerText = "🎤";
+            btnElement.classList.remove("recording");
+            return;
+        }
+
+        // Wenn Sprache erkannt wurde
+        recognition.onresult = function(event) {
+            const speechResult = event.results[0][0].transcript;
+            const targetElement = document.getElementById(targetId);
+            
+            // Wenn schon Text da ist, fügen wir ein Leerzeichen und den neuen Text hinzu
+            if (targetElement.value.trim() !== "") {
+                targetElement.value += " " + speechResult;
+            } else {
+                targetElement.value = speechResult;
+            }
+            
+            // Speichern auslösen
+            if(targetId.startsWith('note_')) {
+                const id = targetId.replace('note_', '');
+                saveItem(id);
+            } else {
+                saveData();
+            }
+        };
+
+        // Wenn die Aufnahme stoppt (Benutzer hört auf zu sprechen)
+        recognition.onspeechend = function() {
+            recognition.stop();
+        };
+
+        // Reset des Buttons
+        recognition.onend = function() {
+            btnElement.innerText = "🎤";
+            btnElement.classList.remove("recording");
+        };
+
+        // Bei Fehlern (z.B. keine Erlaubnis für Mikrofon)
+        recognition.onerror = function(event) {
+            if (event.error === 'not-allowed') {
+                alert("Mikrofon-Zugriff verweigert! Bitte erlauben Sie der Website den Zugriff auf das Mikrofon.");
+            } else if (event.error !== 'no-speech') {
+                alert("Fehler bei der Spracherkennung: " + event.error);
+            }
+            btnElement.innerText = "🎤";
+            btnElement.classList.remove("recording");
+        };
+    }
+
+    // --- ORT & WETTER API ---
+    async function fetchLocationAndWeather() {
+        const btn = document.getElementById('btn_geo');
+        
+        if (!navigator.geolocation) {
+            alert("Ihr Browser unterstützt keine Standortabfrage.");
+            return;
+        }
+
+        btn.innerText = "Lade...";
+        btn.disabled = true;
+
+        navigator.geolocation.getCurrentPosition(
+            async (position) => {
+                const lat = position.coords.latitude;
+                const lon = position.coords.longitude;
+
+                try {
+                    const geoRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+                    const geoData = await geoRes.json();
+                    
+                    if(geoData && geoData.display_name) {
+                        let address = "";
+                        if(geoData.address) {
+                            address = `${geoData.address.road || ''} ${geoData.address.house_number || ''}, ${geoData.address.postcode || ''} ${geoData.address.city || geoData.address.town || geoData.address.village || ''}`.trim();
+                        }
+                        if(address.length < 5) address = geoData.display_name;
+                        document.getElementById('inp_address').value = address;
+                    }
+
+                    const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+                    const weatherData = await weatherRes.json();
+                    
+                    if(weatherData && weatherData.current_weather) {
+                        document.getElementById('inp_temp').value = weatherData.current_weather.temperature + "°C";
+                        const code = weatherData.current_weather.weathercode;
+                        let wText = 'Trocken';
+                        if(code >= 51 && code <= 67) wText = 'Nass';
+                        else if(code >= 71) wText = 'Kalt';
+                        if(weatherData.current_weather.temperature > 25) wText = 'Heiß';
+                        document.getElementById('inp_weather').value = wText;
+                    }
+                    
+                    saveData();
+                } catch(e) {
+                    alert("Netzwerkfehler beim Abrufen der Wetterdaten.");
+                } finally {
+                    btn.innerText = "📍 Auto-Ort & Wetter";
+                    btn.disabled = false;
+                }
+            },
+            (error) => {
+                btn.innerText = "📍 Auto-Ort & Wetter";
+                btn.disabled = false;
+                if(error.code === error.PERMISSION_DENIED) {
+                    alert("Zugriff auf Standort verweigert! Lokale Dateien (file://) blockieren oft das GPS aus Sicherheitsgründen.");
+                } else {
+                    alert("Standort konnte nicht ermittelt werden.");
+                }
+            },
+            { timeout: 10000, maximumAge: 60000 }
+        );
+    }
+
+    // --- FUNKTIONEN ---
+
+    function setStatus(id, status) {
+        appData.items[id].status = status;
+        const el = document.getElementById(`item_${id}`);
+        const btnPass = document.getElementById(`btn_pass_${id}`);
+        const btnFail = document.getElementById(`btn_fail_${id}`);
+        const printStatus = document.getElementById(`print_status_${id}`);
+
+        el.classList.remove('pass', 'fail');
+        btnPass.classList.remove('active-pass');
+        btnFail.classList.remove('active-fail');
+
+        if(status === 'pass') {
+            el.classList.add('pass'); btnPass.classList.add('active-pass');
+            printStatus.innerText = "OK"; printStatus.style.color = "green"; printStatus.style.borderColor = "green";
+        } else if(status === 'fail') {
+            el.classList.add('fail'); btnFail.classList.add('active-fail');
+            printStatus.innerText = "MANGEL"; printStatus.style.color = "red"; printStatus.style.borderColor = "red";
+        }
+        saveData();
+    }
+
+    function saveItem(id) {
+        appData.items[id].note = document.getElementById(`note_${id}`).value;
+        saveData();
+    }
+
+    function addPhoto(id, input) {
+        if(input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.src = e.target.result;
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const MAX_SIZE = 800;
+                    let w = img.width, h = img.height;
+                    if(w > h) { if(w > MAX_SIZE) { h *= MAX_SIZE/w; w = MAX_SIZE; } }
+                    else { if(h > MAX_SIZE) { w *= MAX_SIZE/h; h = MAX_SIZE; } }
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    appData.items[id].photos.push(canvas.toDataURL('image/jpeg', 0.7));
+                    renderPhotos(id);
+                    saveData();
+                }
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function renderPhotos(id) {
+        const container = document.getElementById(`photos_${id}`);
+        container.innerHTML = '';
+        appData.items[id].photos.forEach((src, idx) => {
+            const div = document.createElement('div');
+            div.className = 'photo-wrapper';
+            div.innerHTML = `<img src="${src}" class="photo-thumb"><button class="photo-del" onclick="removePhoto('${id}', ${idx})">x</button>`;
+            container.appendChild(div);
+        });
+    }
+
+    function removePhoto(id, idx) {
+        appData.items[id].photos.splice(idx, 1);
+        renderPhotos(id);
+        saveData();
+    }
+
+    function updateSummary() {
+        let pass = 0, fail = 0, total = CATEGORIES.length;
+        Object.values(appData.items).forEach(i => {
+            if(i.status === 'pass') pass++;
+            if(i.status === 'fail') fail++;
+        });
+
+        const resDiv = document.getElementById('summaryResult');
+        if(fail > 0) {
+            resDiv.innerText = "NICHT BESTANDEN"; resDiv.style.color = "#dc2626"; resDiv.style.borderColor = "#dc2626"; resDiv.style.backgroundColor = "#fef2f2";
+        } else if((pass + fail) === total) {
+            resDiv.innerText = "BESTANDEN"; resDiv.style.color = "#059669"; resDiv.style.borderColor = "#059669"; resDiv.style.backgroundColor = "#ecfdf5";
+        } else {
+            resDiv.innerText = "IN BEARBEITUNG"; resDiv.style.color = "#d1d5db"; resDiv.style.borderColor = "#e5e7eb"; resDiv.style.backgroundColor = "white";
+        }
+        document.getElementById('summaryStats').innerText = `${pass} OK, ${fail} Mängel (von ${total})`;
+    }
+
+    // --- SAVE / LOAD (LocalStorage) ---
+    function saveData() {
+        const data = {
+            project: document.getElementById('inp_project').value,
+            address: document.getElementById('inp_address').value,
+            inspector: document.getElementById('inp_inspector').value,
+            date: document.getElementById('inp_date').value,
+            weather: document.getElementById('inp_weather').value,
+            temp: document.getElementById('inp_temp').value,
+            items: appData.items,
+            logo: document.getElementById('logoImg').src,
+            signature: document.getElementById('inp_signature').value
+        };
+        localStorage.setItem('baustelle_data_v2', JSON.stringify(data));
+        updateSummary();
+    }
+
+    function loadData() {
+        const json = localStorage.getItem('baustelle_data_v2');
+        if(json) {
+            const data = JSON.parse(json);
+            document.getElementById('inp_project').value = data.project || '';
+            document.getElementById('inp_address').value = data.address || '';
+            document.getElementById('inp_inspector').value = data.inspector || '';
+            if(data.date) document.getElementById('inp_date').value = data.date;
+            document.getElementById('inp_weather').value = data.weather || 'Trocken';
+            document.getElementById('inp_temp').value = data.temp || '';
+            
+            if(data.logo && data.logo.length > 100) {
+                document.getElementById('logoImg').src = data.logo;
+                document.getElementById('logoImg').style.display = 'block';
+                document.getElementById('logoPlaceholder').style.display = 'none';
+            }
+
+            if(data.signature) {
+                const img = new Image();
+                img.onload = function() {
+                     sigCtx.drawImage(img, 0,0);
+                     document.getElementById('inp_signature').value = data.signature;
+                }
+                img.src = data.signature;
+            }
+
+            if(data.items) {
+                appData.items = data.items;
+                for(let id in appData.items) {
+                    const item = appData.items[id];
+                    if(item.status) setStatus(id, item.status);
+                    document.getElementById(`note_${id}`).value = item.note;
+                    renderPhotos(id);
+                }
+            }
+        }
+    }
+
+    function resetApp() {
+        if(confirm("Alles löschen und neu beginnen?")) {
+            localStorage.removeItem('baustelle_data_v2');
+            location.reload();
+        }
+    }
+
+    function uploadLogo(input) {
+        if(input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('logoImg').src = e.target.result;
+                document.getElementById('logoImg').style.display = 'block';
+                document.getElementById('logoPlaceholder').style.display = 'none';
+                saveData();
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function sendMail() {
+        const subj = "Abnahmeprotokoll: " + document.getElementById('inp_project').value;
+        const body = "Protokoll liegt bei. Status: " + document.getElementById('summaryResult').innerText;
+        window.location.href = `mailto:?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+    }
+
+    // --- SIGNATURE CANVAS ---
+    let sigCanvas, sigCtx, drawing = false;
+
+    function initSignature() {
+        sigCanvas = document.getElementById('sigCanvas');
+        sigCtx = sigCanvas.getContext('2d');
+        sigCanvas.width = sigCanvas.offsetWidth;
+        sigCanvas.height = sigCanvas.offsetHeight;
+
+        function start(e) { drawing = true; draw(e); }
+        function end() { drawing = false; sigCtx.beginPath(); document.getElementById('inp_signature').value = sigCanvas.toDataURL(); saveData(); }
+        function draw(e) {
+            if(!drawing) return;
+            e.preventDefault();
+            const rect = sigCanvas.getBoundingClientRect();
+            const x = (e.clientX || e.touches[0].clientX) - rect.left;
+            const y = (e.clientY || e.touches[0].clientY) - rect.top;
+            
+            sigCtx.lineWidth = 2;
+            sigCtx.lineCap = 'round';
+            sigCtx.lineTo(x, y);
+            sigCtx.stroke();
+            sigCtx.beginPath();
+            sigCtx.moveTo(x, y);
+        }
+
+        sigCanvas.addEventListener('mousedown', start);
+        sigCanvas.addEventListener('mouseup', end);
+        sigCanvas.addEventListener('mousemove', draw);
+        sigCanvas.addEventListener('touchstart', start);
+        sigCanvas.addEventListener('touchend', end);
+        sigCanvas.addEventListener('touchmove', draw);
+    }
+
+    function clearSignature() {
+        sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+        document.getElementById('inp_signature').value = '';
+        saveData();
+    }
+</script>
+
+</body>
+</html>
